@@ -1,3 +1,3 @@
 - done: Document the API in OpenAPI at `docs/openapi.yaml`, add a Swagger UI page, and update the spec alongside endpoint code changes.
-- in progress: Add sorting by rating to the media list.
+- done: Add sorting by rating to the media list.
 - todo: Add filtering by type to the media list.

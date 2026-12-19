@@ -137,7 +137,12 @@ paths:
     get:
       tags: [Media]
       summary: List the signed-in account's media
-      description: Returns entries newest first. Entries created at the same time are ordered by descending ID. Totals include only entries that match the filter.
+      description: >-
+        Returns the signed-in account's matching entries in the requested order before pagination.
+        The default order is newest first. When sorting by rating, unrated entries appear last in both directions.
+        Entries with equal ratings and entries in the unrated group are ordered newest first.
+        Whenever creation times are used to order entries, matching times are ordered by descending ID.
+        Totals include only entries that match the filter.
       operationId: listMedia
       security:
         - sessionCookie: []
@@ -147,6 +152,12 @@ paths:
           description: Return only entries with this status.
           schema:
             $ref: "#/components/schemas/MediaStatus"
+        - name: sort
+          in: query
+          description: >-
+            Use `rating_asc` for lowest to highest or `rating_desc` for highest to lowest.
+            An unsupported or empty value or a repeated parameter returns `400` with a field error for `sort`.
+          schema: { type: string, enum: [rating_asc, rating_desc] }
         - name: page
           in: query
           description: Page number, starting at 1.

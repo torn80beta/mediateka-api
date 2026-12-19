@@ -159,6 +159,107 @@ describe("GET /media", () => {
     expect(res.status).toBe(400);
     expect(res.body).toHaveProperty("errors.page");
   });
+
+  it.each(["sort=unknown", "sort=", "sort=rating_asc&sort=rating_desc"])(
+    "rejects an invalid sort query (%s)",
+    async (query) => {
+      const res = await agent.get(`/media?${query}`);
+
+      expect(res.status).toBe(400);
+      expect(res.body).toHaveProperty("errors.sort");
+    },
+  );
+
+  describe("rating order", () => {
+    beforeEach(async () => {
+      const owner = await prisma.user.findUniqueOrThrow({
+        where: { email: "user@example.com" },
+      });
+      const older = new Date("2026-01-01T00:00:00Z");
+      const newer = new Date("2026-01-02T00:00:00Z");
+      // Give older entries higher IDs so both parts of the order are tested.
+      await prisma.mediaItem.create({
+        data: {
+          userId: owner.id,
+          title: "Planned unrated",
+          type: "book",
+          createdAt: newer,
+        },
+      });
+      const entries = [
+        { title: "Five", rating: 5, createdAt: older },
+        { title: "One new", rating: 1, createdAt: newer },
+        { title: "One same time", rating: 1, createdAt: newer },
+        { title: "One old", rating: 1, createdAt: older },
+        { title: "Completed unrated", rating: null, createdAt: older },
+      ];
+      for (const entry of entries) {
+        await prisma.mediaItem.create({
+          data: {
+            ...entry,
+            userId: owner.id,
+            type: "book",
+            status: "completed",
+            completedAt: entry.createdAt,
+          },
+        });
+      }
+    });
+
+    it.each([
+      {
+        sort: "rating_asc",
+        titles: ["One same time", "One new", "One old", "Five"],
+      },
+      {
+        sort: "rating_desc",
+        titles: ["Five", "One same time", "One new", "One old"],
+      },
+    ])(
+      "orders entries with $sort and puts unrated entries last",
+      async ({ sort, titles }) => {
+        const res = await agent.get(`/media?sort=${sort}`);
+
+        expect(res.status).toBe(200);
+        expect(res.body).toMatchObject({
+          items: [...titles, "Planned unrated", "Completed unrated"].map(
+            (title) => ({ title }),
+          ),
+          totalItems: 6,
+        });
+      },
+    );
+
+    it("sorts matching entries before paging and excludes another account", async () => {
+      const other = request.agent(app);
+      await other
+        .post("/auth/register")
+        .send({ email: "other@example.com", password: "password123" })
+        .expect(201);
+      await other
+        .post("/media")
+        .send({
+          title: "Other account",
+          type: "book",
+          status: "completed",
+          rating: 2,
+        })
+        .expect(201);
+
+      const res = await agent.get(
+        "/media?status=completed&sort=rating_asc&perPage=2&page=2",
+      );
+
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        items: [{ title: "One old" }, { title: "Five" }],
+        page: 2,
+        perPage: 2,
+        totalItems: 5,
+        totalPages: 3,
+      });
+    });
+  });
 });
 
 describe("another user's items", () => {
