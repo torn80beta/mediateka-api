@@ -4,6 +4,7 @@
 
 - `PRD.md` — Read before changing account access, media identity, list behavior, status transitions, ratings, or completion dates.
 - `README.md` — Read for local setup, server startup, and manual API requests.
+- `ROADMAP.md` — Read when choosing the next task.
 
 ## Reuse
 
