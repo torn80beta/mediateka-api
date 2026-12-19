@@ -6,6 +6,7 @@
 - `README.md` — Read for local setup, server startup, and manual API requests.
 - `ROADMAP.md` — Read when choosing the next task.
 - `specs/` — Read the relevant feature specification before implementing or changing that feature.
+- `docs/openapi.yaml` — Update the OpenAPI description whenever an API endpoint changes.
 
 ## Reuse
 

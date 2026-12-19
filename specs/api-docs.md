@@ -10,14 +10,16 @@ Done when all of the following are true.
 
 - The application serves Swagger UI at `/docs` on the same server as the API in every environment, including production. Anyone can open the page without signing in.
 - Swagger UI describes what each of the nine API operations accepts and returns. The operations cover registration, sign-in, checking the signed-in account, sign-out, and creating, listing, viewing, editing, and deleting media entries.
-- Each operation lists its applicable errors, including `400` for malformed JSON on operations that accept JSON and `401` on protected operations. The reference describes the generic `500` response once for the whole API.
+- Each operation lists its applicable errors. All operations list `400` for malformed JSON, `413` for oversized JSON bodies, and `415` for unsupported encoding. Protected operations list `401`. The reference describes the generic `500` response once for the whole API.
 - The media reference describes the title, type, status, optional rating, and completion date. It covers books, movies, series, and games, and explains that different editions or remakes can have separate entries.
 - The list reference describes pagination, newest-first order, and filtering by status. The media reference explains that only the owner can list, view, edit, or delete their entries.
 - Swagger UI displays the demo credentials on `/docs`. With a prepared demo account, a user can call `POST /auth/login` from the page with those credentials and then send an authenticated request in the same tab.
+- Swagger UI tells users to open the production page over HTTPS for demo sign-in.
 - `docs/openapi.yaml` contains the API reference in OpenAPI format. Anyone can download the YAML from the running application at `/docs/openapi.yaml` without signing in. The `Docs` section in `AGENTS.md` tells contributors to update this file whenever an endpoint changes.
 
 ## Edge cases
 
+- JSON parsing errors can occur before authentication or route handling, even on operations that do not use a request body.
 - A protected request without a valid session returns `401`. The next protected request after signing out via `POST /auth/logout` also returns `401`.
 - If the demo account is missing, `/docs` still opens and sign-in with the demo credentials returns `401`. The page explains that the demo account must be prepared before use.
 - A request for an entry that does not exist or belongs to another account returns `404`.
