@@ -4,6 +4,7 @@ import type { ZodType } from "zod";
 type Schemas = {
   body?: ZodType;
   query?: ZodType;
+  readQuery?: (req: Request) => unknown;
   params?: ZodType;
 };
 
@@ -13,7 +14,8 @@ export function validate(schemas: Schemas) {
       req.body = schemas.body.parse(req.body);
     }
     if (schemas.query) {
-      res.locals["query"] = schemas.query.parse(req.query);
+      const query = schemas.readQuery ? schemas.readQuery(req) : req.query;
+      res.locals["query"] = schemas.query.parse(query);
     }
     if (schemas.params) {
       res.locals["params"] = schemas.params.parse(req.params);

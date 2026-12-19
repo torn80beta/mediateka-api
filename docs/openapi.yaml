@@ -142,11 +142,19 @@ paths:
         The default order is newest first. When sorting by rating, unrated entries appear last in both directions.
         Entries with equal ratings and entries in the unrated group are ordered newest first.
         Whenever creation times are used to order entries, matching times are ordered by descending ID.
-        Totals include only entries that match the filter.
+        When both type and status are provided, entries must match both filters.
+        Totals include only matching entries.
       operationId: listMedia
       security:
         - sessionCookie: []
       parameters:
+        - name: type
+          in: query
+          description: >-
+            Return only entries of this type. An unsupported or empty value or a repeated
+            parameter returns `400` with a field error for `type`.
+          schema:
+            $ref: "#/components/schemas/MediaType"
         - name: status
           in: query
           description: Return only entries with this status.

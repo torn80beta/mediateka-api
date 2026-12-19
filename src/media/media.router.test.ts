@@ -170,6 +170,157 @@ describe("GET /media", () => {
     },
   );
 
+  it.each([
+    "type=",
+    "type=unknown",
+    "type=book&type=movie",
+    "type=book&type=book",
+  ])("rejects an invalid type query (%s)", async (query) => {
+    const res = await agent.get(`/media?${query}`);
+
+    expect(res.status).toBe(400);
+    expect(res.body).toHaveProperty("errors.type", [expect.any(String)]);
+  });
+
+  it("rejects a repeated type after the first 1,000 query parameters", async () => {
+    const res = await agent.get(
+      `/media?type=book&${"x&".repeat(999)}type=book`,
+    );
+
+    expect(res.status).toBe(400);
+    expect(res.body).toHaveProperty("errors.type", [expect.any(String)]);
+  });
+
+  describe("type filter", () => {
+    beforeEach(async () => {
+      const entries = [
+        { title: "Book A", type: "book", status: "completed", rating: 3 },
+        { title: "Book B", type: "book", status: "completed", rating: 5 },
+        { title: "Book C", type: "book", status: "completed", rating: 1 },
+        { title: "Planned book", type: "book" },
+        { title: "Movie", type: "movie", status: "completed" },
+        { title: "Series", type: "series" },
+        { title: "Game", type: "game" },
+      ];
+      for (const entry of entries) {
+        await agent.post("/media").send(entry).expect(201);
+      }
+
+      const other = request.agent(app);
+      await other
+        .post("/auth/register")
+        .send({ email: "other@example.com", password: "password123" })
+        .expect(201);
+      await other
+        .post("/media")
+        .send({
+          title: "Other book",
+          type: "book",
+          status: "completed",
+          rating: 2,
+        })
+        .expect(201);
+    });
+
+    it.each([
+      ["book", ["Planned book", "Book C", "Book B", "Book A"]],
+      ["movie", ["Movie"]],
+      ["series", ["Series"]],
+      ["game", ["Game"]],
+    ])("lists only the owner's %s entries", async (type, titles) => {
+      const res = await agent.get(`/media?type=${type}`).expect(200);
+
+      expect(res.body).toMatchObject({
+        items: titles.map((title) => ({ title, type })),
+        totalItems: titles.length,
+        totalPages: 1,
+      });
+    });
+
+    it("filters by a type after the first 1,000 query parameters", async () => {
+      const res = await agent
+        .get(`/media?${"x&".repeat(1000)}type=movie`)
+        .expect(200);
+
+      expect(res.body).toMatchObject({
+        items: [{ title: "Movie", type: "movie" }],
+        totalItems: 1,
+      });
+    });
+
+    it("lists all the owner's entries when type is omitted", async () => {
+      const res = await agent.get("/media").expect(200);
+
+      expect(res.body).toMatchObject({
+        items: [
+          "Game",
+          "Series",
+          "Movie",
+          "Planned book",
+          "Book C",
+          "Book B",
+          "Book A",
+        ].map((title) => ({ title })),
+        totalItems: 7,
+        totalPages: 1,
+      });
+    });
+
+    it("applies both filters and defaults to newest first", async () => {
+      const res = await agent
+        .get("/media?type=book&status=completed")
+        .expect(200);
+
+      expect(res.body).toMatchObject({
+        items: ["Book C", "Book B", "Book A"].map((title) => ({
+          title,
+          type: "book",
+          status: "completed",
+        })),
+        totalItems: 3,
+        totalPages: 1,
+      });
+    });
+
+    it.each([
+      ["rating_asc", 1, ["Book C", "Book A"]],
+      ["rating_asc", 2, ["Book B"]],
+      ["rating_desc", 1, ["Book B", "Book A"]],
+      ["rating_asc", 3, []],
+    ])(
+      "sorts matches with %s before selecting page %i",
+      async (sort, page, titles) => {
+        const res = await agent
+          .get(
+            `/media?type=book&status=completed&sort=${sort}&page=${page}&perPage=2`,
+          )
+          .expect(200);
+
+        expect(res.body).toMatchObject({
+          items: titles.map((title) => ({ title })),
+          page,
+          perPage: 2,
+          totalItems: 3,
+          totalPages: 2,
+        });
+      },
+    );
+
+    it("returns zero totals when no entries match both filters", async () => {
+      const res = await agent
+        .get("/media?type=book&status=in_progress")
+        .expect(200);
+
+      expect(res.body).toEqual({
+        items: [],
+        page: 1,
+        perPage: 20,
+        totalItems: 0,
+        totalPages: 0,
+      });
+    });
+  });
+
   describe("rating order", () => {
     beforeEach(async () => {
       const owner = await prisma.user.findUniqueOrThrow({

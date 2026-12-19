@@ -13,7 +13,20 @@ export const mediaRouter = Router();
 
 mediaRouter.use(authenticate);
 
-mediaRouter.get("/", validate({ query: listMediaQuerySchema }), list);
+mediaRouter.get(
+  "/",
+  validate({
+    query: listMediaQuerySchema,
+    readQuery: (req) => {
+      // Express's default parser can discard type values after 1,000 query pairs.
+      const start = req.originalUrl.indexOf("?");
+      const query = start === -1 ? "" : req.originalUrl.slice(start);
+      const types = new URLSearchParams(query).getAll("type");
+      return { ...req.query, type: types.length > 1 ? types : types[0] };
+    },
+  }),
+  list,
+);
 mediaRouter.post("/", validate({ body: createMediaSchema }), create);
 mediaRouter.get("/:id", validate({ params: mediaIdParamsSchema }), getById);
 mediaRouter.patch(

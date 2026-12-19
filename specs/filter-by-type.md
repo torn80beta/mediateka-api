@@ -15,7 +15,7 @@ Done when all of the following are true.
 
 ## Edge cases
 
-- An empty or unsupported `type` value returns `400` with a field error in `errors.type`. A repeated `type` parameter returns the same error, including when the values are identical.
+- An empty or unsupported `type` value returns `400` with a field error in `errors.type`. Validate all `type` occurrences in the full query string. A repeated `type` parameter returns the same error, including when the values are identical.
 - If no entries match the filters, `GET /media` returns `200` with an empty `items` array and `0` for both `totalItems` and `totalPages`.
 - If entries match the filters and the requested page is beyond the last matching page, `GET /media` returns `200` with an empty `items` array. The response includes the requested page number and the totals for all matching entries.
 
